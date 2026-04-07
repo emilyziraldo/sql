@@ -23,8 +23,9 @@ Edit the appropriate columns -- you're making two edits -- and the NULL rows wil
 All the other rows will remain the same. */
 --QUERY 1
 
-
-
+SELECT 
+product_name || ', ' || coalesce(product_size, "")|| ' (' || coalesce(product_qty_type, "unit") || ')'
+FROM product;
 
 --END QUERY
 
@@ -41,7 +42,11 @@ HINT: One of these approaches uses ROW_NUMBER() and one uses DENSE_RANK().
 Filter the visits to dates before April 29, 2022. */
 --QUERY 2
 
-
+SELECT
+*
+,ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY market_date) AS visit_number
+FROM customer_purchases
+WHERE market_date < '2022-04-29';
 
 
 --END QUERY
@@ -53,8 +58,16 @@ only the customer’s most recent visit.
 HINT: Do not use the previous visit dates filter. */
 --QUERY 3
 
+SELECT
+*
+FROM(
 
-
+	SELECT
+	*
+	,ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY market_date DESC) AS visit_number
+	FROM customer_purchases
+)t
+WHERE visit_number = 1;
 
 --END QUERY
 
@@ -66,8 +79,11 @@ You can make this a running count by including an ORDER BY within the PARTITION 
 Filter the visits to dates before April 29, 2022. */
 --QUERY 4
 
-
-
+SELECT
+*
+,COUNT() OVER (PARTITION BY customer_id, product_id ORDER BY market_date) AS customer_purchase_count 
+FROM customer_purchases
+WHERE market_date < '2022-04-29';
 
 --END QUERY
 
@@ -85,8 +101,12 @@ Remove any trailing or leading whitespaces. Don't just use a case statement for 
 Hint: you might need to use INSTR(product_name,'-') to find the hyphens. INSTR will help split the column. */
 --QUERY 5
 
-
-
+SELECT
+*
+,CASE WHEN INSTR(product_name, '-') > 0 THEN TRIM(SUBSTR(product_name, INSTR(product_name, '-') + 1))
+	ELSE NULL
+	END as description
+FROM product;
 
 --END QUERY
 
@@ -94,8 +114,13 @@ Hint: you might need to use INSTR(product_name,'-') to find the hyphens. INSTR w
 /* 2. Filter the query to show any product_size value that contain a number with REGEXP. */
 --QUERY 6
 
-
-
+SELECT
+*
+,CASE WHEN INSTR(product_name, '-') > 0 THEN TRIM(SUBSTR(product_name, INSTR(product_name, '-') + 1))
+	ELSE NULL
+	END as description
+FROM product
+WHERE product_size REGEXP '[0-9]';
 
 --END QUERY
 
@@ -111,8 +136,39 @@ HINT: There are a possibly a few ways to do this query, but if you're struggling
 with a UNION binding them. */
 --QUERY 7
 
+DROP TABLE IF EXISTS temp.daily_sales;
+
+CREATE TABLE temp.daily_sales as
+SELECT
+*
+,SUM(quantity*cost_to_customer_per_qty) as total_spend
+FROM customer_purchases
+GROUP BY market_date;
 
 
+
+DROP TABLE IF EXISTS temp.daily_sales_best_worst;
+
+CREATE TABLE temp.daily_sales_best_worst as
+SELECT
+*
+,DENSE_RANK() OVER(ORDER BY total_spend DESC) AS best_day
+,DENSE_RANK() OVER(ORDER BY total_spend ASC) AS worst_day
+FROM temp.daily_sales;
+
+
+
+SELECT
+*
+FROM temp.daily_sales_best_worst
+WHERE best_day = 1
+
+UNION
+
+SELECT
+*
+FROM temp.daily_sales_best_worst
+WHERE worst_day = 1;
 
 --END QUERY
 
@@ -132,8 +188,24 @@ How many customers are there (y).
 Before your final group by you should have the product of those two queries (x*y).  */
 --QUERY 8
 
-
-
+SELECT
+v.vendor_name
+,p.product_name
+,SUM(xy.original_price*5) as revenue
+FROM(
+	SELECT
+	vi.vendor_id
+	,vi.product_id
+	,vi.original_price
+	,c.customer_id
+	FROM vendor_inventory vi
+	CROSS JOIN customer c
+) as xy
+JOIN vendor v
+	ON xy.vendor_id = v.vendor_id
+JOIN product p
+	ON xy.product_id = p.product_id
+GROUP BY v.vendor_name, p.product_name;
 
 --END QUERY
 
@@ -145,8 +217,12 @@ It should use all of the columns from the product table, as well as a new column
 Name the timestamp column `snapshot_timestamp`. */
 --QUERY 9
 
-
-
+CREATE TABLE product_units as
+SELECT 
+* 
+,CURRENT_TIMESTAMP as snapshot_timestamp
+FROM product
+WHERE product_qty_type = 'unit';
 
 --END QUERY
 
@@ -155,8 +231,8 @@ Name the timestamp column `snapshot_timestamp`. */
 This can be any product you desire (e.g. add another record for Apple Pie). */
 --QUERY 10
 
-
-
+INSERT INTO product_units
+VALUES(5,'Whole Wheat Bread', '1.5 lbs', 3, 'unit', CURRENT_TIMESTAMP);
 
 --END QUERY
 
@@ -167,8 +243,12 @@ This can be any product you desire (e.g. add another record for Apple Pie). */
 HINT: If you don't specify a WHERE clause, you are going to have a bad time.*/
 --QUERY 11
 
-
-
+DELETE FROM product_units
+WHERE product_id = 5 AND snapshot_timestamp < (
+	SELECT MAX(snapshot_timestamp)
+	FROM product_units
+	WHERE product_id = 5
+);
 
 --END QUERY
 
@@ -191,10 +271,21 @@ Finally, make sure you have a WHERE statement to update the right row,
 When you have all of these components, you can run the update statement. */
 --QUERY 12
 
+ALTER TABLE product_units
+ADD current_quantity INT;
 
-
+UPDATE product_units
+SET current_quantity = coalesce((
+	SELECT vi.quantity
+	FROM(
+		SELECT
+		product_id
+		,quantity
+		,ROW_NUMBER() OVER(PARTITION BY product_id ORDER BY market_date DESC) as most_recent_quantity
+		FROM vendor_inventory
+	) as vi
+	WHERE vi.product_id = product_units.product_id
+	AND vi.most_recent_quantity = 1
+), 0);
 
 --END QUERY
-
-
-
