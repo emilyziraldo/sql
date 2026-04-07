@@ -59,6 +59,29 @@ The store wants to keep customer addresses. Propose two architectures for the CU
 Your answer...
 ```
 
+Architecture 1 - Type 1
+customer_addresses
+-customer_id (PK, FK --> customer_id in customer table)
+-customer_address
+-street
+-city
+-province
+-country
+-postal_code
+-date_updated (FK --> date in calendar table)
+
+Architecture 2 - Type 2
+customer_addresses
+-customer_address_id (PK)
+-customer_id (FK --> customer_id in customer table)
+-street
+-city
+-province
+-country
+-postal_code
+-date_updated (FK --> date in calendar table)
+-is_most_recent
+
 ***
 
 ## Section 2:
@@ -189,7 +212,12 @@ Read: Boykis, V. (2019, October 16). _Neural nets are just people all the way do
 
 Consider, for example, concepts of labour, bias, LLM proliferation, moderating content, intersection of technology and society, ect. 
 
-
 ```
 Your thoughts...
 ```
+Ethical issues important to this story include:
+(1) The low paid and under recognized labour required to create and curate training data
+The article explains this as an ethicial issue through the examples of Princeton students being paid $10/hour (which may have been above minimum wage at the time in New Jersey/California but is still not a lot), the workers from Amazon Mechanical Turk, and the graduate students involved in creating both the Brown Corpus and ImageNet. This is a relatable issue as my lab has created training datasets for a couple projects, which has given me first-hand experience with the huge amount of time, man-power and brain power required to create training data. For example, in the world of food and nutrition policy, the presence of child-directed marketing on food packages is a huge topic right now (because often unhealthy foods contain this marketing) but, identifyng foods with child-directed marketing is very time consuming because a researcher trained in identifying marketing techniques has to look at each package and make a judgement. So my lab created a training data set of images of food packages that were tagged for each marketing technique, which was later used to train image classification algorithms. This required a team of researchers (1 post-doc, 2 grad students, 4 undergrads) working for multiple years. As grant funding applications are unlikely to look favourably upon budgets with lots of resources allocated to creating training data, the grad students often did the project in addition to their other work and the undergrads completed the work as part of undergraduate research courses. 
+
+(2) Inherent biases in machine learning models
+Another ethical issue mentioned closer to the end of the story is that there is inherent bias in all machine learning models due to the need for training data produced by humans, whose biases get embedded in the training data. The story quotes an essay that explains that "every layer of a given training set's architecture is infused with politics". Interestly, I would expect that using poorly trained humans and paying them low wages to create training data (in ethical issue (1) above) probably exacerbates bias as these humans may not know how to identify or mitigate their own biases and may not be incentivized to do so due to low wages or incentive structures (e.g., rewarding faster labelling or creation of training data).
